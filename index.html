@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>社会治理知识图谱 — sample_book.txt</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans SC',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+
+/* ── 顶栏 ── */
+header{background:linear-gradient(135deg,#1e3a5f 0%,#1a1a2e 100%);
+  padding:20px 32px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid #334155;box-shadow:0 2px 20px rgba(0,0,0,.4)}
+.logo{font-family:'Noto Serif SC',serif;font-size:1.3rem;font-weight:700;
+  color:#60a5fa;letter-spacing:.05em}
+.meta{font-size:.78rem;color:#94a3b8;text-align:right;line-height:1.7}
+
+/* ── 主布局 ── */
+.layout{display:grid;grid-template-columns:280px 1fr 300px;height:calc(100vh - 65px);overflow:hidden}
+
+/* ── 左侧面板 ── */
+.panel-left{background:#1e293b;border-right:1px solid #334155;overflow-y:auto;padding:16px}
+.panel-title{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:#64748b;
+  margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid #334155}
+.stat-card{background:#0f172a;border-radius:8px;padding:12px 16px;margin-bottom:8px;
+  border:1px solid #1e3a5f}
+.stat-num{font-size:1.6rem;font-weight:700;color:#60a5fa;line-height:1}
+.stat-label{font-size:.72rem;color:#94a3b8;margin-top:4px}
+
+/* 图例 */
+.legend-item{display:flex;align-items:center;gap:8px;padding:7px 10px;
+  border-radius:6px;cursor:pointer;transition:background .15s;margin-bottom:2px;
+  font-size:.82rem}
+.legend-item:hover,.legend-item.active{background:#334155}
+.legend-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.legend-count{margin-left:auto;font-size:.7rem;color:#64748b;
+  background:#0f172a;padding:1px 6px;border-radius:10px}
+
+/* 词频榜 */
+.freq-item{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.8rem;
+  border-bottom:1px solid #1e293b}
+.freq-rank{width:18px;text-align:right;color:#64748b;font-size:.7rem}
+.freq-bar-wrap{flex:1}
+.freq-bar{height:4px;border-radius:2px;background:#3b82f6;transition:width .3s}
+.freq-name{color:#cbd5e1;min-width:80px}
+.freq-val{font-size:.7rem;color:#64748b;margin-left:auto}
+
+/* ── 中央画布 ── */
+.canvas-wrap{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#0d2137 0%,#0f172a 100%)}
+#graph-svg{width:100%;height:100%}
+.toolbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);
+  display:flex;gap:8px;z-index:10}
+.btn{background:#1e293b;border:1px solid #334155;color:#cbd5e1;
+  padding:6px 14px;border-radius:20px;font-size:.78rem;cursor:pointer;
+  font-family:inherit;transition:all .15s}
+.btn:hover{background:#334155;border-color:#475569}
+.search-wrap{position:absolute;top:14px;right:14px;z-index:10}
+.search-input{background:#1e293b;border:1px solid #334155;color:#e2e8f0;
+  padding:6px 12px;border-radius:20px;font-size:.8rem;width:160px;
+  font-family:inherit;outline:none}
+.search-input:focus{border-color:#60a5fa}
+.node-label{font-size:11px;fill:#e2e8f0;pointer-events:none;
+  text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.link{stroke-opacity:.5;fill:none}
+.link-label{font-size:9px;fill:#94a3b8;pointer-events:none}
+.node{cursor:pointer;transition:opacity .2s}
+.node:hover circle{filter:brightness(1.3)}
+
+/* ── 右侧详情面板 ── */
+.panel-right{background:#1e293b;border-left:1px solid #334155;overflow-y:auto;padding:16px}
+.detail-empty{color:#475569;font-size:.85rem;text-align:center;margin-top:40px;
+  line-height:1.8}
+.detail-title{font-family:'Noto Serif SC',serif;font-size:1.1rem;font-weight:600;
+  color:#f1f5f9;margin-bottom:4px}
+.detail-type{display:inline-block;font-size:.7rem;padding:2px 8px;
+  border-radius:10px;margin-bottom:14px;color:#fff}
+.detail-section{margin-bottom:16px}
+.detail-section-title{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;
+  color:#64748b;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid #334155}
+.evidence-item{background:#0f172a;border-radius:6px;padding:10px;
+  font-size:.78rem;line-height:1.7;color:#94a3b8;margin-bottom:6px;
+  border-left:2px solid #3b82f6}
+.rel-tag{display:inline-block;background:#1e3a5f;color:#93c5fd;
+  font-size:.72rem;padding:3px 8px;border-radius:4px;margin:3px 2px}
+.related-node{display:flex;align-items:center;gap:8px;padding:6px 0;
+  border-bottom:1px solid #0f172a;cursor:pointer;font-size:.82rem}
+.related-node:hover{color:#60a5fa}
+
+/* 滚动条 */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#0f172a}
+::-webkit-scrollbar-thumb{background:#334155;border-radius:2px}
+
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .panel-left,.panel-right{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">社会治理知识图谱</div>
+  <div class="meta">
+    来源：sample_book.txt<br>
+    节点 77 个 &nbsp;|&nbsp; 关系 243 条 &nbsp;|&nbsp;
+    生成于 2026-05-13 15:35
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 左侧：统计 + 图例 + 词频 -->
+  <aside class="panel-left">
+    <div class="panel-title">图谱统计</div>
+    <div class="stat-card">
+      <div class="stat-num">77</div>
+      <div class="stat-label">知识节点</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">243</div>
+      <div class="stat-label">关系连接</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">151</div>
+      <div class="stat-label">实体总出现次数</div>
+    </div>
+
+    <div class="panel-title" style="margin-top:20px">实体类型</div>
+    <div id="legend"></div>
+
+    <div class="panel-title" style="margin-top:20px">高频词前20</div>
+    <div id="freq-list"></div>
+  </aside>
+
+  <!-- 中央：D3 图谱画布 -->
+  <main class="canvas-wrap">
+    <div class="toolbar">
+      <button class="btn" onclick="resetZoom()">重置视图</button>
+      <button class="btn" onclick="toggleLabels()">切换标签</button>
+      <button class="btn" onclick="downloadSVG()">导出 SVG</button>
+    </div>
+    <div class="search-wrap">
+      <input class="search-input" id="search" placeholder="搜索节点…"
+             oninput="searchNode(this.value)">
+    </div>
+    <svg id="graph-svg"></svg>
+  </main>
+
+  <!-- 右侧：节点详情 -->
+  <aside class="panel-right">
+    <div id="detail">
+      <div class="detail-empty">
+        点击图谱中的节点<br>查看详情、例句与关联关系
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+// ── 图谱数据 ──
+const GRAPH = {"nodes": [{"id": 0, "label": "人民", "type": "核心主体", "color": "#2980B9", "size": 33.454719949364005, "count": 11, "sentences": ["第一章 坚持以人民为中心的发展思想", "以人民为中心是中国共产党治国理政的根本立场。", "加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。", "中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。", "人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"id": 1, "label": "社会治理", "type": "顶层概念", "color": "#C0392B", "size": 39.454719949364005, "count": 11, "sentences": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。", "加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。", "中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。", "第二章 完善社会治理体制", "社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"id": 2, "label": "党", "type": "核心主体", "color": "#2980B9", "size": 32.90775527898214, "count": 9, "sentences": ["以人民为中心是中国共产党治国理政的根本立场。", "中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。", "党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。", "乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。", "党的领导是中国特色社会主义制度的最大优势。"]}, {"id": 3, "label": "法治", "type": "重要理念", "color": "#8E44AD", "size": 29.375278407684164, "count": 5, "sentences": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。", "党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。", "全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。", "依法治国是治国理政的基本方式。", "法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"id": 4, "label": "中国式现代化", "type": "顶层概念", "color": "#C0392B", "size": 37.37527840768416, "count": 5, "sentences": ["生态文明建设是中国式现代化的重要内容。", "共同富裕是社会主义的本质要求，是中国式现代化的重要特征。", "第八章 中国式现代化与人类命运共同体", "中国式现代化是人口规模巨大的现代化，是全体人民共同富裕的现代化。", "推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"id": 5, "label": "中国共产党", "type": "核心主体", "color": "#2980B9", "size": 30.828313737302302, "count": 4, "sentences": ["以人民为中心是中国共产党治国理政的根本立场。", "中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。", "发展全过程人民民主是中国共产党的重要任务。", "推动构建人类命运共同体，是中国共产党为世界贡献的全球治理方案。"]}, {"id": 6, "label": "治理现代化", "type": "顶层概念", "color": "#C0392B", "size": 36.8283137373023, "count": 4, "sentences": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。", "数字治理是社会治理现代化的重要路径。", "法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。", "中国的国家治理现代化为世界提供了重要借鉴。"]}, {"id": 7, "label": "国家治理", "type": "顶层概念", "color": "#C0392B", "size": 36.8283137373023, "count": 4, "sentences": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。", "加强基层治理是国家治理的基础性工程。", "坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。", "中国的国家治理现代化为世界提供了重要借鉴。"]}, {"id": 8, "label": "国家", "type": "核心主体", "color": "#2980B9", "size": 30.828313737302302, "count": 4, "sentences": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。", "加强基层治理是国家治理的基础性工程。", "坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。", "中国的国家治理现代化为世界提供了重要借鉴。"]}, {"id": 9, "label": "基层治理", "type": "关键领域", "color": "#27AE60", "size": 26.828313737302302, "count": 4, "sentences": ["加强基层治理是国家治理的基础性工程。", "乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。", "推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。", "法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"id": 10, "label": "以人民为中心", "type": "重要理念", "color": "#8E44AD", "size": 28.158883083359672, "count": 3, "sentences": ["第一章 坚持以人民为中心的发展思想", "以人民为中心是中国共产党治国理政的根本立场。", "以人民为中心的发展思想要体现在民生保障的各个方面。"]}, {"id": 11, "label": "群众", "type": "核心主体", "color": "#2980B9", "size": 30.158883083359672, "count": 3, "sentences": ["加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。", "完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。", "人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"id": 12, "label": "中国特色社会主义", "type": "顶层概念", "color": "#C0392B", "size": 36.15888308335967, "count": 3, "sentences": ["党的领导是中国特色社会主义制度的最大优势。", "坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。", "疫情防控检验了中国社会治理体系的有效性，充分证明了中国特色社会主义制度的显著优势。"]}, {"id": 13, "label": "生态文明", "type": "关键领域", "color": "#27AE60", "size": 26.158883083359672, "count": 3, "sentences": ["第六章 生态文明建设与社会治理", "生态文明建设是中国式现代化的重要内容。", "推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"id": 14, "label": "共同富裕", "type": "目标成果", "color": "#17A589", "size": 26.158883083359672, "count": 3, "sentences": ["共同富裕是社会主义的本质要求，是中国式现代化的重要特征。", "要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。", "中国式现代化是人口规模巨大的现代化，是全体人民共同富裕的现代化。"]}, {"id": 15, "label": "全过程人民民主", "type": "重要理念", "color": "#8E44AD", "size": 28.158883083359672, "count": 3, "sentences": ["第七章 全过程人民民主", "发展全过程人民民主是中国共产党的重要任务。", "全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"id": 16, "label": "社会建设", "type": "顶层概念", "color": "#C0392B", "size": 35.29583686600433, "count": 2, "sentences": ["加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。", "民生保障是社会建设的核心内容。"]}, {"id": 17, "label": "政府", "type": "核心主体", "color": "#2980B9", "size": 29.29583686600433, "count": 2, "sentences": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。", "推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"id": 18, "label": "枫桥经验", "type": "重要理念", "color": "#8E44AD", "size": 27.29583686600433, "count": 2, "sentences": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。", "法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"id": 19, "label": "新时代", "type": "顶层概念", "color": "#C0392B", "size": 35.29583686600433, "count": 2, "sentences": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。", "法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"id": 20, "label": "乡村振兴战略", "type": "具体举措", "color": "#D68910", "size": 23.29583686600433, "count": 2, "sentences": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。", "推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"id": 21, "label": "乡村振兴", "type": "关键领域", "color": "#27AE60", "size": 25.29583686600433, "count": 2, "sentences": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。", "推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"id": 22, "label": "民生保障", "type": "关键领域", "color": "#27AE60", "size": 25.29583686600433, "count": 2, "sentences": ["民生保障是社会建设的核心内容。", "以人民为中心的发展思想要体现在民生保障的各个方面。"]}, {"id": 23, "label": "数字治理", "type": "重要理念", "color": "#8E44AD", "size": 27.29583686600433, "count": 2, "sentences": ["第五章 推进数字治理", "数字治理是社会治理现代化的重要路径。"]}, {"id": 24, "label": "党的领导", "type": "重要理念", "color": "#8E44AD", "size": 27.29583686600433, "count": 2, "sentences": ["党的领导是中国特色社会主义制度的最大优势。", "全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"id": 25, "label": "依法治国", "type": "重要理念", "color": "#8E44AD", "size": 27.29583686600433, "count": 2, "sentences": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。", "依法治国是治国理政的基本方式。"]}, {"id": 26, "label": "人类命运共同体", "type": "顶层概念", "color": "#C0392B", "size": 35.29583686600433, "count": 2, "sentences": ["第八章 中国式现代化与人类命运共同体", "推动构建人类命运共同体，是中国共产党为世界贡献的全球治理方案。"]}, {"id": 27, "label": "全面建设社会主义现代化国家", "type": "顶层概念", "color": "#C0392B", "size": 34.079441541679834, "count": 1, "sentences": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"id": 28, "label": "社会主义现代化", "type": "顶层概念", "color": "#C0392B", "size": 34.079441541679834, "count": 1, "sentences": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"id": 29, "label": "共建共治共享", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"id": 30, "label": "系统治理", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"id": 31, "label": "源头治理", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"id": 32, "label": "综合治理", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"id": 33, "label": "党委", "type": "核心主体", "color": "#2980B9", "size": 28.079441541679834, "count": 1, "sentences": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"id": 34, "label": "网格化管理", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。"]}, {"id": 35, "label": "社区治理", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。"]}, {"id": 36, "label": "党建引领", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"id": 37, "label": "基层党建", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"id": 38, "label": "信访制度改革", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"id": 39, "label": "矛盾纠纷化解", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"id": 40, "label": "诉源治理", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"id": 41, "label": "多元调解", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"id": 42, "label": "公共安全", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["扫黑除恶专项斗争取得显著成效，平安建设持续推进，公共安全保障能力明显提升。"]}, {"id": 43, "label": "扫黑除恶", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["扫黑除恶专项斗争取得显著成效，平安建设持续推进，公共安全保障能力明显提升。"]}, {"id": 44, "label": "平安建设", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["扫黑除恶专项斗争取得显著成效，平安建设持续推进，公共安全保障能力明显提升。"]}, {"id": 45, "label": "全面建成小康社会", "type": "顶层概念", "color": "#C0392B", "size": 34.079441541679834, "count": 1, "sentences": ["要坚决打赢脱贫攻坚战，全面建成小康社会。"]}, {"id": 46, "label": "脱贫攻坚", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["要坚决打赢脱贫攻坚战，全面建成小康社会。"]}, {"id": 47, "label": "医疗卫生", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"id": 48, "label": "教育", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"id": 49, "label": "医疗", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"id": 50, "label": "社保", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"id": 51, "label": "住房", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"id": 52, "label": "就业", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"id": 53, "label": "幸福感", "type": "目标成果", "color": "#17A589", "size": 24.079441541679834, "count": 1, "sentences": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"id": 54, "label": "获得感", "type": "目标成果", "color": "#17A589", "size": 24.079441541679834, "count": 1, "sentences": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"id": 55, "label": "安全感", "type": "目标成果", "color": "#17A589", "size": 24.079441541679834, "count": 1, "sentences": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"id": 56, "label": "网络治理", "type": "关键领域", "color": "#27AE60", "size": 24.079441541679834, "count": 1, "sentences": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"id": 57, "label": "精准治理", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"id": 58, "label": "数字政府", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"id": 59, "label": "政务服务", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"id": 60, "label": "智慧城市", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"id": 61, "label": "国家治理体系", "type": "顶层概念", "color": "#C0392B", "size": 34.079441541679834, "count": 1, "sentences": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"id": 62, "label": "公平正义", "type": "目标成果", "color": "#17A589", "size": 24.079441541679834, "count": 1, "sentences": ["要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。"]}, {"id": 63, "label": "社会公平", "type": "目标成果", "color": "#17A589", "size": 24.079441541679834, "count": 1, "sentences": ["要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。"]}, {"id": 64, "label": "人民主体地位", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"id": 65, "label": "社会主义核心价值观", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["社会主义核心价值观是凝聚社会共识的重要基础。"]}, {"id": 66, "label": "三治融合", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"id": 67, "label": "德治", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"id": 68, "label": "自治", "type": "重要理念", "color": "#8E44AD", "size": 26.079441541679834, "count": 1, "sentences": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"id": 69, "label": "中华民族伟大复兴", "type": "目标成果", "color": "#17A589", "size": 24.079441541679834, "count": 1, "sentences": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"id": 70, "label": "社会和谐稳定", "type": "目标成果", "color": "#17A589", "size": 24.079441541679834, "count": 1, "sentences": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"id": 71, "label": "伟大复兴", "type": "顶层概念", "color": "#C0392B", "size": 34.079441541679834, "count": 1, "sentences": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"id": 72, "label": "疫情防控", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["疫情防控检验了中国社会治理体系的有效性，充分证明了中国特色社会主义制度的显著优势。"]}, {"id": 73, "label": "放管服改革", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"id": 74, "label": "社会组织", "type": "核心主体", "color": "#2980B9", "size": 28.079441541679834, "count": 1, "sentences": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"id": 75, "label": "三社联动", "type": "具体举措", "color": "#D68910", "size": 22.079441541679834, "count": 1, "sentences": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"id": 76, "label": "志愿者", "type": "核心主体", "color": "#2980B9", "size": 28.079441541679834, "count": 1, "sentences": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}], "edges": [{"source": 5, "target": 1, "relation": "领导", "weight": 6, "evidence": ["（领域先验知识）", "中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"source": 21, "target": 9, "relation": "协同", "weight": 6, "evidence": ["（领域先验知识）", "推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"source": 3, "target": 1, "relation": "保障", "weight": 6, "evidence": ["（领域先验知识）", "党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 15, "target": 64, "relation": "保障", "weight": 6, "evidence": ["（领域先验知识）", "全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 66, "target": 9, "relation": "推进", "weight": 6, "evidence": ["（领域先验知识）", "法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 10, "target": 1, "relation": "指导", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 1, "target": 22, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 1, "target": 9, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 1, "target": 42, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 22, "target": 48, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 22, "target": 49, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 22, "target": 50, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 22, "target": 51, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 22, "target": 52, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 18, "target": 9, "relation": "属于", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 23, "target": 1, "relation": "推进", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 7, "target": 1, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 16, "target": 1, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 24, "target": 1, "relation": "保障", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 44, "target": 70, "relation": "目标", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 4, "target": 7, "relation": "包含", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 34, "target": 9, "relation": "推进", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 65, "target": 16, "relation": "指导", "weight": 5, "evidence": ["（领域先验知识）"]}, {"source": 5, "target": 2, "relation": "属于", "weight": 3, "evidence": ["以人民为中心是中国共产党治国理政的根本立场。", "发展全过程人民民主是中国共产党的重要任务。"]}, {"source": 8, "target": 7, "relation": "推进", "weight": 3, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。", "加强基层治理是国家治理的基础性工程。"]}, {"source": 0, "target": 5, "relation": "属于", "weight": 2, "evidence": ["以人民为中心是中国共产党治国理政的根本立场。", "发展全过程人民民主是中国共产党的重要任务。"]}, {"source": 0, "target": 2, "relation": "属于", "weight": 2, "evidence": ["以人民为中心是中国共产党治国理政的根本立场。", "发展全过程人民民主是中国共产党的重要任务。"]}, {"source": 1, "target": 6, "relation": "属于", "weight": 2, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。", "数字治理是社会治理现代化的重要路径。"]}, {"source": 0, "target": 1, "relation": "推进", "weight": 2, "evidence": ["加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。", "中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"source": 2, "target": 1, "relation": "领导", "weight": 2, "evidence": ["中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。", "党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 2, "target": 3, "relation": "领导", "weight": 2, "evidence": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。", "全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 19, "target": 18, "relation": "推进", "weight": 2, "evidence": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。", "法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 21, "target": 20, "relation": "推进", "weight": 2, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。", "推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"source": 20, "target": 9, "relation": "推进", "weight": 2, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。", "推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"source": 2, "target": 24, "relation": "领导", "weight": 2, "evidence": ["党的领导是中国特色社会主义制度的最大优势。", "全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 10, "target": 5, "relation": "属于", "weight": 1, "evidence": ["以人民为中心是中国共产党治国理政的根本立场。"]}, {"source": 10, "target": 0, "relation": "属于", "weight": 1, "evidence": ["以人民为中心是中国共产党治国理政的根本立场。"]}, {"source": 10, "target": 2, "relation": "属于", "weight": 1, "evidence": ["以人民为中心是中国共产党治国理政的根本立场。"]}, {"source": 27, "target": 28, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 6, "target": 27, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 1, "target": 27, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 7, "target": 27, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 8, "target": 27, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 6, "target": 28, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 1, "target": 28, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 7, "target": 28, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 8, "target": 28, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 7, "target": 6, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 8, "target": 6, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 1, "target": 7, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 1, "target": 8, "relation": "推进", "weight": 1, "evidence": ["社会治理是国家治理的重要组成部分，推进社会治理现代化是全面建设社会主义现代化国家的内在要求。"]}, {"source": 11, "target": 1, "relation": "推进", "weight": 1, "evidence": ["加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。"]}, {"source": 16, "target": 0, "relation": "推进", "weight": 1, "evidence": ["加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。"]}, {"source": 16, "target": 11, "relation": "推进", "weight": 1, "evidence": ["加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。"]}, {"source": 0, "target": 11, "relation": "推进", "weight": 1, "evidence": ["加强社会建设，要紧紧依靠人民群众，充分发挥人民群众在社会治理中的主体地位。"]}, {"source": 5, "target": 29, "relation": "领导", "weight": 1, "evidence": ["中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"source": 1, "target": 29, "relation": "领导", "weight": 1, "evidence": ["中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"source": 0, "target": 29, "relation": "领导", "weight": 1, "evidence": ["中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"source": 2, "target": 29, "relation": "领导", "weight": 1, "evidence": ["中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"source": 5, "target": 0, "relation": "领导", "weight": 1, "evidence": ["中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"source": 2, "target": 0, "relation": "领导", "weight": 1, "evidence": ["中国共产党领导人民推进社会治理，坚持共建共治共享的社会治理格局，不断提升社会治理能力和水平。"]}, {"source": 1, "target": 32, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 1, "target": 31, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 1, "target": 30, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 1, "target": 3, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 32, "target": 31, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 30, "target": 32, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 3, "target": 32, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 30, "target": 31, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 3, "target": 31, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 30, "target": 3, "relation": "属于", "weight": 1, "evidence": ["社会治理是一门科学，要树立系统治理、依法治理、综合治理、源头治理的理念。"]}, {"source": 33, "target": 1, "relation": "领导", "weight": 1, "evidence": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 17, "target": 1, "relation": "领导", "weight": 1, "evidence": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 33, "target": 3, "relation": "领导", "weight": 1, "evidence": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 17, "target": 3, "relation": "领导", "weight": 1, "evidence": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 33, "target": 17, "relation": "领导", "weight": 1, "evidence": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 2, "target": 33, "relation": "领导", "weight": 1, "evidence": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 2, "target": 17, "relation": "领导", "weight": 1, "evidence": ["党委领导、政府负责、民主协商、社会协同、公众参与、法治保障、科技支撑是社会治理体制的基本框架。"]}, {"source": 9, "target": 7, "relation": "推进", "weight": 1, "evidence": ["加强基层治理是国家治理的基础性工程。"]}, {"source": 9, "target": 8, "relation": "推进", "weight": 1, "evidence": ["加强基层治理是国家治理的基础性工程。"]}, {"source": 35, "target": 34, "relation": "推进", "weight": 1, "evidence": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。"]}, {"source": 18, "target": 34, "relation": "推进", "weight": 1, "evidence": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。"]}, {"source": 19, "target": 34, "relation": "推进", "weight": 1, "evidence": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。"]}, {"source": 18, "target": 35, "relation": "推进", "weight": 1, "evidence": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。"]}, {"source": 19, "target": 35, "relation": "推进", "weight": 1, "evidence": ["推广新时代枫桥经验，推进社区治理创新，健全网格化管理机制。"]}, {"source": 20, "target": 36, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 20, "target": 37, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 20, "target": 2, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 21, "target": 36, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 21, "target": 37, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 21, "target": 2, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 9, "target": 36, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 9, "target": 37, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 9, "target": 2, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 37, "target": 36, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 2, "target": 36, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 37, "target": 2, "relation": "领导", "weight": 1, "evidence": ["乡村振兴战略的实施要与基层治理有效结合，加强基层党建引领。"]}, {"source": 38, "target": 39, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 41, "target": 39, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 40, "target": 39, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 11, "target": 39, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 38, "target": 41, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 38, "target": 40, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 38, "target": 11, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 40, "target": 41, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 11, "target": 41, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 11, "target": 40, "relation": "推进", "weight": 1, "evidence": ["完善信访制度改革，畅通群众诉求表达渠道，推进诉源治理和多元调解机制建设，实现矛盾纠纷化解在基层、化解在萌芽状态。"]}, {"source": 43, "target": 44, "relation": "推进", "weight": 1, "evidence": ["扫黑除恶专项斗争取得显著成效，平安建设持续推进，公共安全保障能力明显提升。"]}, {"source": 44, "target": 42, "relation": "推进", "weight": 1, "evidence": ["扫黑除恶专项斗争取得显著成效，平安建设持续推进，公共安全保障能力明显提升。"]}, {"source": 43, "target": 42, "relation": "推进", "weight": 1, "evidence": ["扫黑除恶专项斗争取得显著成效，平安建设持续推进，公共安全保障能力明显提升。"]}, {"source": 22, "target": 16, "relation": "保障", "weight": 1, "evidence": ["民生保障是社会建设的核心内容。"]}, {"source": 49, "target": 47, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 47, "target": 52, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 48, "target": 47, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 47, "target": 50, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 47, "target": 51, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 49, "target": 52, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 48, "target": 49, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 49, "target": 50, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 49, "target": 51, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 48, "target": 52, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 50, "target": 52, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 51, "target": 52, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 48, "target": 50, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 48, "target": 51, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 50, "target": 51, "relation": "推进", "weight": 1, "evidence": ["持续推进教育公平，深化医疗卫生体制改革，完善社保体系，推进住房保障体系建设，扩大就业促进社会稳定。"]}, {"source": 53, "target": 1, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 54, "target": 1, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 55, "target": 1, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 54, "target": 53, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 53, "target": 55, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 0, "target": 53, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 11, "target": 53, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 54, "target": 55, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 0, "target": 54, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 11, "target": 54, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 0, "target": 55, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 11, "target": 55, "relation": "属于", "weight": 1, "evidence": ["人民群众获得感、幸福感、安全感是衡量社会治理成效的重要标准。"]}, {"source": 10, "target": 22, "relation": "保障", "weight": 1, "evidence": ["以人民为中心的发展思想要体现在民生保障的各个方面。"]}, {"source": 0, "target": 22, "relation": "保障", "weight": 1, "evidence": ["以人民为中心的发展思想要体现在民生保障的各个方面。"]}, {"source": 23, "target": 6, "relation": "属于", "weight": 1, "evidence": ["数字治理是社会治理现代化的重要路径。"]}, {"source": 58, "target": 59, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 58, "target": 56, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 58, "target": 57, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 58, "target": 60, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 58, "target": 17, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 56, "target": 59, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 59, "target": 57, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 60, "target": 59, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 17, "target": 59, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 56, "target": 57, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 60, "target": 56, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 17, "target": 56, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 60, "target": 57, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 17, "target": 57, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 17, "target": 60, "relation": "推进", "weight": 1, "evidence": ["推进数字政府建设，完善智慧城市建设，提升网络治理能力，推动政务服务数字化转型，实现精准治理。"]}, {"source": 24, "target": 12, "relation": "领导", "weight": 1, "evidence": ["党的领导是中国特色社会主义制度的最大优势。"]}, {"source": 2, "target": 12, "relation": "领导", "weight": 1, "evidence": ["党的领导是中国特色社会主义制度的最大优势。"]}, {"source": 12, "target": 61, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 12, "target": 7, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 12, "target": 8, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 12, "target": 2, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 7, "target": 61, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 8, "target": 61, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 61, "target": 2, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 7, "target": 2, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 8, "target": 2, "relation": "推进", "weight": 1, "evidence": ["坚持和完善中国特色社会主义制度，推进国家治理体系和治理能力现代化，是全党的重大任务。"]}, {"source": 13, "target": 4, "relation": "属于", "weight": 1, "evidence": ["生态文明建设是中国式现代化的重要内容。"]}, {"source": 20, "target": 13, "relation": "推进", "weight": 1, "evidence": ["推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"source": 21, "target": 13, "relation": "推进", "weight": 1, "evidence": ["推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"source": 13, "target": 9, "relation": "推进", "weight": 1, "evidence": ["推进乡村振兴战略，要坚持绿色发展理念，加强生态文明建设，实现乡村振兴与基层治理协同推进。"]}, {"source": 14, "target": 4, "relation": "属于", "weight": 1, "evidence": ["共同富裕是社会主义的本质要求，是中国式现代化的重要特征。"]}, {"source": 14, "target": 62, "relation": "推进", "weight": 1, "evidence": ["要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。"]}, {"source": 63, "target": 62, "relation": "推进", "weight": 1, "evidence": ["要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。"]}, {"source": 62, "target": 0, "relation": "推进", "weight": 1, "evidence": ["要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。"]}, {"source": 14, "target": 63, "relation": "推进", "weight": 1, "evidence": ["要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。"]}, {"source": 14, "target": 0, "relation": "推进", "weight": 1, "evidence": ["要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。"]}, {"source": 63, "target": 0, "relation": "推进", "weight": 1, "evidence": ["要通过扎实推进共同富裕，实现社会公平正义，推动全体人民走向共同富裕。"]}, {"source": 15, "target": 5, "relation": "属于", "weight": 1, "evidence": ["发展全过程人民民主是中国共产党的重要任务。"]}, {"source": 15, "target": 0, "relation": "属于", "weight": 1, "evidence": ["发展全过程人民民主是中国共产党的重要任务。"]}, {"source": 15, "target": 2, "relation": "属于", "weight": 1, "evidence": ["发展全过程人民民主是中国共产党的重要任务。"]}, {"source": 15, "target": 24, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 15, "target": 25, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 15, "target": 3, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 64, "target": 24, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 64, "target": 25, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 0, "target": 64, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 64, "target": 3, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 64, "target": 2, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 24, "target": 25, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 0, "target": 24, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 24, "target": 3, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 0, "target": 25, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 25, "target": 3, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 2, "target": 25, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 0, "target": 3, "relation": "领导", "weight": 1, "evidence": ["全过程人民民主保障了人民主体地位，使党的领导、人民当家作主、依法治国有机统一。"]}, {"source": 9, "target": 6, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 6, "target": 18, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 66, "target": 6, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 6, "target": 19, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 3, "target": 6, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 68, "target": 6, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 67, "target": 6, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 9, "target": 18, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 9, "target": 19, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 3, "target": 9, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 68, "target": 9, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 67, "target": 9, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 66, "target": 18, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 3, "target": 18, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 68, "target": 18, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 67, "target": 18, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 66, "target": 19, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 3, "target": 66, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 68, "target": 66, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 67, "target": 66, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 3, "target": 19, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 68, "target": 19, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 67, "target": 19, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 3, "target": 68, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 3, "target": 67, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 67, "target": 68, "relation": "推进", "weight": 1, "evidence": ["法治、德治、自治三治融合是推进基层治理现代化的重要路径，是新时代枫桥经验的核心内涵。"]}, {"source": 4, "target": 14, "relation": "属于", "weight": 1, "evidence": ["中国式现代化是人口规模巨大的现代化，是全体人民共同富裕的现代化。"]}, {"source": 4, "target": 0, "relation": "属于", "weight": 1, "evidence": ["中国式现代化是人口规模巨大的现代化，是全体人民共同富裕的现代化。"]}, {"source": 0, "target": 14, "relation": "属于", "weight": 1, "evidence": ["中国式现代化是人口规模巨大的现代化，是全体人民共同富裕的现代化。"]}, {"source": 4, "target": 69, "relation": "推进", "weight": 1, "evidence": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"source": 70, "target": 69, "relation": "推进", "weight": 1, "evidence": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"source": 69, "target": 71, "relation": "推进", "weight": 1, "evidence": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"source": 4, "target": 70, "relation": "推进", "weight": 1, "evidence": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"source": 4, "target": 71, "relation": "推进", "weight": 1, "evidence": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"source": 70, "target": 71, "relation": "推进", "weight": 1, "evidence": ["推进中国式现代化，要统筹发展和安全，维护社会和谐稳定，为中华民族伟大复兴奠定坚实基础。"]}, {"source": 26, "target": 5, "relation": "推进", "weight": 1, "evidence": ["推动构建人类命运共同体，是中国共产党为世界贡献的全球治理方案。"]}, {"source": 26, "target": 2, "relation": "推进", "weight": 1, "evidence": ["推动构建人类命运共同体，是中国共产党为世界贡献的全球治理方案。"]}, {"source": 73, "target": 74, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 73, "target": 1, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 73, "target": 75, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 73, "target": 76, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 74, "target": 1, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 75, "target": 74, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 76, "target": 74, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 75, "target": 1, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 76, "target": 1, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}, {"source": 75, "target": 76, "relation": "推进", "weight": 1, "evidence": ["放管服改革持续深化，三社联动工作积极推进，志愿者队伍不断壮大，社会组织在社会治理中发挥着越来越重要的作用。"]}]};
+
+// ── D3 初始化 ──
+const svg = d3.select("#graph-svg");
+const container = svg.append("g");
+
+const width  = () => svg.node().clientWidth  || 900;
+const height = () => svg.node().clientHeight || 600;
+
+// 箭头标记
+svg.append("defs").selectAll("marker")
+  .data(["end"])
+  .join("marker")
+    .attr("id", d => d)
+    .attr("viewBox", "0 -5 10 10")
+    .attr("refX", 22)
+    .attr("refY", 0)
+    .attr("markerWidth", 6)
+    .attr("markerHeight", 6)
+    .attr("orient", "auto")
+  .append("path")
+    .attr("d", "M0,-5L10,0L0,5")
+    .attr("fill", "#475569");
+
+// 力模拟
+const sim = d3.forceSimulation(GRAPH.nodes)
+  .force("link", d3.forceLink(GRAPH.edges)
+    .id(d => d.id)
+    .distance(d => 80 + 100 / (d.weight || 1))
+    .strength(0.4))
+  .force("charge", d3.forceManyBody().strength(-320))
+  .force("center", d3.forceCenter(width() / 2, height() / 2))
+  .force("collide", d3.forceCollide(d => d.size + 10));
+
+// 边
+const linkG = container.append("g");
+const link = linkG.selectAll("line")
+  .data(GRAPH.edges)
+  .join("line")
+    .attr("class", "link")
+    .attr("stroke", "#334155")
+    .attr("stroke-width", d => Math.min(Math.sqrt(d.weight) * 1.2, 5))
+    .attr("marker-end", "url(#end)");
+
+// 边标签
+const linkLabel = container.append("g")
+  .selectAll("text")
+  .data(GRAPH.edges)
+  .join("text")
+    .attr("class", "link-label")
+    .text(d => d.relation);
+
+// 节点组
+const nodeG = container.append("g");
+const node = nodeG.selectAll("g")
+  .data(GRAPH.nodes)
+  .join("g")
+    .attr("class", "node")
+    .call(d3.drag()
+      .on("start", dragStart)
+      .on("drag",  dragged)
+      .on("end",   dragEnd))
+    .on("click", (e, d) => showDetail(d));
+
+node.append("circle")
+  .attr("r", d => d.size / 2)
+  .attr("fill", d => d.color)
+  .attr("fill-opacity", 0.85)
+  .attr("stroke", d => d.color)
+  .attr("stroke-width", 1.5)
+  .attr("stroke-opacity", 0.5);
+
+node.append("text")
+  .attr("class", "node-label")
+  .attr("dy", d => d.size / 2 + 12)
+  .attr("text-anchor", "middle")
+  .text(d => d.label);
+
+// 缩放
+const zoom = d3.zoom()
+  .scaleExtent([0.2, 4])
+  .on("zoom", e => container.attr("transform", e.transform));
+svg.call(zoom);
+
+// 模拟 tick
+sim.on("tick", () => {
+  link
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y);
+  linkLabel
+    .attr("x", d => (d.source.x + d.target.x) / 2)
+    .attr("y", d => (d.source.y + d.target.y) / 2);
+  node.attr("transform", d => `translate(${d.x},${d.y})`);
+});
+
+// 拖拽
+function dragStart(e, d) { sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; }
+function dragged(e, d)    { d.fx = e.x; d.fy = e.y; }
+function dragEnd(e, d)    { sim.alphaTarget(0); d.fx = null; d.fy = null; }
+
+// ── 工具栏 ──
+function resetZoom() {
+  svg.transition().duration(600)
+    .call(zoom.transform, d3.zoomIdentity.translate(width()/2, height()/2).scale(0.8));
+}
+
+let labelsVisible = true;
+function toggleLabels() {
+  labelsVisible = !labelsVisible;
+  d3.selectAll(".node-label").style("display", labelsVisible ? null : "none");
+}
+
+function downloadSVG() {
+  const s = new XMLSerializer();
+  const src = '<?xml version="1.0" standalone="no"?>\r\n' + s.serializeToString(svg.node());
+  const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
+  const a = document.createElement("a"); a.href = url;
+  a.download = "knowledge_graph.svg"; a.click();
+}
+
+// ── 搜索 ──
+function searchNode(q) {
+  if (!q) { node.style("opacity", 1); return; }
+  node.style("opacity", d => d.label.includes(q) ? 1 : 0.15);
+  const found = GRAPH.nodes.find(d => d.label === q);
+  if (found) showDetail(found);
+}
+
+// ── 详情面板 ──
+const typeLabels = {"顶层概念": "顶层概念", "核心主体": "核心主体", "关键领域": "关键领域", "重要理念": "重要理念", "具体举措": "具体举措", "目标成果": "目标成果", "其他": "其他"};
+
+function showDetail(d) {
+  const rels = GRAPH.edges.filter(e =>
+    (e.source.id ?? e.source) === d.id || (e.target.id ?? e.target) === d.id);
+  const related = rels.map(e => {
+    const other = (e.source.id ?? e.source) === d.id ? e.target : e.source;
+    const otherNode = typeof other === "object" ? other : GRAPH.nodes[other];
+    return {node: otherNode, rel: e.relation, evidence: e.evidence};
+  });
+
+  let evidenceHtml = (d.sentences || []).map(s =>
+    `<div class="evidence-item">"…${escHtml(s)}…"</div>`
+  ).join("") || '<div style="color:#475569;font-size:.8rem">暂无例句</div>';
+
+  let relHtml = related.map(r =>
+    `<div class="related-node" onclick="showDetail(GRAPH.nodes[${r.node?.id}])">
+      <span class="legend-dot" style="background:${r.node?.color}"></span>
+      <span>${escHtml(r.node?.label || '')}</span>
+      <span class="rel-tag">${r.rel}</span>
+    </div>`
+  ).join("") || '<div style="color:#475569;font-size:.8rem">暂无关联</div>';
+
+  document.getElementById("detail").innerHTML = `
+    <div class="detail-title">${escHtml(d.label)}</div>
+    <span class="detail-type" style="background:${d.color}">
+      ${typeLabels[d.type] || d.type}
+    </span>
+    <div class="detail-section">
+      <div class="detail-section-title">出现频次</div>
+      <div style="font-size:1.4rem;color:#60a5fa;font-weight:600">
+        ${d.count} 次
+      </div>
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">原文例句</div>
+      ${evidenceHtml}
+    </div>
+    <div class="detail-section">
+      <div class="detail-section-title">关联实体（${related.length} 条）</div>
+      ${relHtml}
+    </div>`;
+
+  // 高亮节点
+  node.style("opacity", n => n.id === d.id || related.some(r => r.node?.id === n.id) ? 1 : 0.25);
+  link.style("opacity", e =>
+    (e.source.id ?? e.source) === d.id || (e.target.id ?? e.target) === d.id ? 1 : 0.1);
+}
+
+function escHtml(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── 图例 ──
+const legend = document.getElementById("legend");
+const typeGroups = {};
+GRAPH.nodes.forEach(n => { typeGroups[n.type] = (typeGroups[n.type]||[]).concat(n); });
+
+Object.entries(typeLabels).forEach(([type, label]) => {
+  const nodes = typeGroups[type] || [];
+  if (!nodes.length) return;
+  const color = nodes[0].color;
+  const item = document.createElement("div");
+  item.className = "legend-item";
+  item.innerHTML = `<span class="legend-dot" style="background:${color}"></span>
+    ${label}<span class="legend-count">${nodes.length}</span>`;
+  item.onclick = () => {
+    item.classList.toggle("active");
+    node.style("opacity", n => n.type === type ? 1 : 0.2);
+  };
+  legend.appendChild(item);
+});
+
+// ── 词频榜 ──
+const freqList = document.getElementById("freq-list");
+const top20 = [...GRAPH.nodes].sort((a,b) => b.count - a.count).slice(0, 20);
+const maxC = top20[0]?.count || 1;
+top20.forEach((n, i) => {
+  const el = document.createElement("div");
+  el.className = "freq-item";
+  el.innerHTML = `
+    <span class="freq-rank">${i+1}</span>
+    <span class="freq-name">${escHtml(n.label)}</span>
+    <div class="freq-bar-wrap">
+      <div class="freq-bar" style="width:${(n.count/maxC*100).toFixed(0)}%;background:${n.color}"></div>
+    </div>
+    <span class="freq-val">${n.count}</span>`;
+  el.onclick = () => showDetail(n);
+  freqList.appendChild(el);
+});
+
+// 自适应居中
+window.addEventListener("resize", () => {
+  sim.force("center", d3.forceCenter(width()/2, height()/2));
+  sim.alpha(0.2).restart();
+});
+</script>
+</body>
+</html>
